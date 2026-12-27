@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { MapPin, Tag, Eye, ShieldCheck } from "lucide-react";
+import { MapPin, Tag, Eye, ShieldCheck, Heart } from "lucide-react";
 import api, { getErrorMessage } from "@/lib/api";
 import { Listing } from "@/types";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -42,6 +42,17 @@ export default function ListingDetailsPage() {
       toast.error(getErrorMessage(err, "Could not create order"));
     } finally {
       setBuying(false);
+    }
+  };
+
+  const saveWishlist = async () => {
+    if (!user) return router.push("/login");
+    if (!listing) return;
+    try {
+      const res = await api.post(`/users/me/wishlist/${listing._id}`);
+      toast.success(res.data.message || "Wishlist updated");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Could not update wishlist"));
     }
   };
 
@@ -87,7 +98,8 @@ export default function ListingDetailsPage() {
             <button onClick={buyNow} className="btn btn-brand flex-1" disabled={buying || listing.status === "sold"}>
               {buying ? <span className="loading loading-spinner loading-sm" /> : listing.status === "sold" ? "Sold" : "Buy Now"}
             </button>
-            <button onClick={() => router.push("/listings")} className="btn btn-outline">Back to Listings</button>
+            <button onClick={saveWishlist} className="btn btn-outline"><Heart size={16} /> Save</button>
+            <button onClick={() => router.push("/listings")} className="btn btn-outline">Back</button>
           </div>
           <p className="text-xs text-neutral/50 mt-3">Secure payment via Stripe/SSLCommerz. Amount is verified server-side.</p>
         </div>

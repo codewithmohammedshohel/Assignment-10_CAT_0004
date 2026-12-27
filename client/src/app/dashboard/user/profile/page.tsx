@@ -9,6 +9,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 const nav = [
   { href: "/dashboard/user", label: "Overview" },
   { href: "/dashboard/user/orders", label: "My Orders" },
+  { href: "/dashboard/user/wishlist", label: "Wishlist" },
   { href: "/dashboard/user/reviews", label: "My Reviews" },
   { href: "/dashboard/user/become-seller", label: "Become a Seller" },
   { href: "/dashboard/user/profile", label: "Profile" },
