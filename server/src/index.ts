@@ -9,7 +9,14 @@ const start = async () => {
   });
 };
 
-start().catch((err) => {
-  console.error("Failed to start server:", err);
-  process.exit(1);
-});
+if (process.env.VERCEL) {
+  // Vercel serverless: connect on cold start
+  connectDB().catch((err) => console.error("DB connection error:", err));
+} else {
+  start().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+  });
+}
+
+export default app;
