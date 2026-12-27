@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand: #0f766e;
+}
+
+html { scroll-behavior: smooth; }
+body { @apply bg-base-100 text-neutral; }
+
+.container-shell { @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8; }
+.section-pad { @apply py-16 md:py-20; }
+.card-soft { @apply bg-white rounded-2xl border border-base-300 shadow-sm; }
+.btn-brand { @apply btn bg-brand text-white border-brand hover:bg-brand-dark hover:border-brand-dark; }
