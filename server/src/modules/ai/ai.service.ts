@@ -33,6 +33,7 @@ export type AssistantContext = {
     location?: string;
     condition?: string;
     category?: string;
+    isInformational: boolean;
   };
 };
 
@@ -130,11 +131,20 @@ function detectIntent(message: string, categories: SafeCategory[]) {
     .filter((w) => w.length > 2 && !STOP_WORDS.has(w) && !LOCATIONS.includes(w) && !/^\d+$/.test(w))
     .slice(0, 6);
 
-  const faq = PLATFORM_FAQ.filter((item) => item.keywords.some((k) => normalized.includes(k))).map(
+  const matchedFaq = PLATFORM_FAQ.filter((item) => item.keywords.some((k) => normalized.includes(k))).map(
     ({ topic, answer }) => ({ topic, answer })
   );
+  const isInformational =
+    matchedFaq.length > 0 &&
+    !maxPrice &&
+    !minPrice &&
+    !location &&
+    !condition &&
+    !matchedCategory &&
+    /^(how|what|why|when|can|do|does|is|are|tell|explain)/i.test(message.trim());
+  const faq = isInformational ? matchedFaq : [];
 
-  return { keywords, maxPrice, minPrice, location, condition, category: matchedCategory?.name, faq };
+  return { keywords, maxPrice, minPrice, location, condition, category: matchedCategory?.name, faq, isInformational };
 }
 
 export async function buildSafeContext(message: string): Promise<AssistantContext> {
@@ -151,14 +161,7 @@ export async function buildSafeContext(message: string): Promise<AssistantContex
   }));
 
   const intent = detectIntent(message, categories);
-  const isInformational =
-    intent.faq.length > 0 &&
-    !intent.maxPrice &&
-    !intent.minPrice &&
-    !intent.location &&
-    !intent.condition &&
-    !intent.category &&
-    /^(how|what|why|when|can|do|does|is|are|tell|explain)/i.test(message.trim());
+  const isInformational = intent.isInformational;
 
   const filter: Record<string, unknown> = { status: { $in: ["approved", "active"] } };
 

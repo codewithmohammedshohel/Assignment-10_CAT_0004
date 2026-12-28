@@ -8,12 +8,20 @@ export const ensureAdmin = async () => {
 
   const existing = await User.findOne({ email }).select("+password");
   if (existing) {
-    // Ensure role is admin and password matches desired default when using env-less bootstrap
-    existing.role = "admin";
-    if (!process.env.ADMIN_PASSWORD) {
-      existing.password = await bcrypt.hash(password, 10);
+    // Ensure role is admin; only update password when explicitly provided via env
+    let changed = false;
+    if (existing.role !== "admin") {
+      existing.role = "admin";
+      changed = true;
     }
-    await existing.save();
+    if (process.env.ADMIN_PASSWORD) {
+      const matches = await bcrypt.compare(password, existing.password);
+      if (!matches) {
+        existing.password = await bcrypt.hash(password, 10);
+        changed = true;
+      }
+    }
+    if (changed) await existing.save();
     console.log(`✅ Admin ensured: ${email}`);
     return;
   }

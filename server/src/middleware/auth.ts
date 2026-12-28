@@ -33,6 +33,30 @@ export const authenticate = async (req: AuthRequest, _res: Response, next: NextF
   }
 };
 
+export const optionalAuth = async (req: AuthRequest, _res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  const tokenFromHeader = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : undefined;
+  const token = tokenFromHeader || req.cookies?.token;
+  if (!token) return next();
+  try {
+    const decoded = verifyToken(token);
+    const dbUser = await User.findById(decoded.id).select("role sellerStatus isBanned email name");
+    if (dbUser && !dbUser.isBanned) {
+      req.user = {
+        id: String(dbUser._id),
+        role: dbUser.role,
+        email: dbUser.email,
+        name: dbUser.name,
+        sellerStatus: dbUser.sellerStatus,
+        isBanned: dbUser.isBanned,
+      };
+    }
+  } catch {
+    // Public route: ignore invalid/expired tokens
+  }
+  next();
+};
+
 export const authorize = (...roles: Array<"admin" | "user" | "seller">) => {
   return (req: AuthRequest, _res: Response, next: NextFunction) => {
     if (!req.user) return next(new AppError(401, "Authentication required"));

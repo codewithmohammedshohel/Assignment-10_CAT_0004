@@ -15,11 +15,11 @@ const nav = [
 ];
 
 export default function UserOrdersPage() {
-  useRequireAuth(["user"]);
+  const { allowed } = useRequireAuth(["user", "seller"]);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const load = async () => { try { const res = await api.get("/orders/mine"); setOrders(res.data.data || []); } finally { setLoading(false); } };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (allowed) load(); }, [allowed]);
 
   const markDelivered = async (id: string) => {
     try { await api.patch(`/orders/${id}/status`, { status: "delivered" }); toast.success("Order marked as delivered"); load(); }
@@ -42,6 +42,7 @@ export default function UserOrdersPage() {
                   <td><span className="badge badge-sm capitalize">{o.paymentStatus}</span></td>
                   <td><span className="badge badge-sm capitalize">{o.status}</span></td>
                   <td className="flex gap-2">
+                    <a className="btn btn-xs btn-ghost text-brand" href={`/dashboard/user/orders/${o._id}`}>Details</a>
                     {o.status === "shipped" && <button className="btn btn-xs btn-brand" onClick={() => markDelivered(o._id)}>Mark Delivered</button>}
                     {o.status === "delivered" && <a className="btn btn-xs btn-outline" href={`/dashboard/user/reviews?orderId=${o._id}&listingId=${o.listingId?._id || o.listingId}&sellerId=${o.sellerId?._id || o.sellerId}`}>Leave Review</a>}
                   </td>

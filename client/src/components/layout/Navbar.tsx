@@ -20,6 +20,9 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
 
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+
   const onSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!q.trim()) return;
@@ -27,20 +30,31 @@ export default function Navbar() {
     setOpen(false);
   };
 
-  const dashboardHref = user?.role === "admin" ? "/dashboard/admin" : user?.role === "seller" ? "/dashboard/seller" : "/dashboard/user";
+  const dashboardHref =
+    user?.role === "admin" ? "/dashboard/admin" : user?.role === "seller" ? "/dashboard/seller" : "/dashboard/user";
+  const profileHref =
+    user?.role === "admin" ? "/dashboard/admin/profile" : user?.role === "seller" ? "/dashboard/seller/profile" : "/dashboard/user/profile";
+  const ordersHref = user?.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders";
+  const isApprovedSeller = user?.role === "seller" && user?.sellerStatus === "approved";
+
+  const doLogout = () => {
+    logout();
+    setOpen(false);
+    router.push("/");
+  };
 
   return (
     <header className="sticky top-0 z-50 bg-base-100/95 backdrop-blur border-b border-base-300">
       <div className="container-shell">
         <div className="flex items-center justify-between h-16 gap-4">
-          <Link href="/" className="flex items-center gap-2 font-extrabold text-xl text-brand">
+          <Link href="/" className="flex items-center gap-2 font-extrabold text-xl text-brand" onClick={() => setOpen(false)}>
             <span className="w-9 h-9 rounded-xl bg-brand text-white flex items-center justify-center"><ShoppingBag size={18} /></span>
             <span>Bechedaw<span className="text-amber-500">.com</span></span>
           </Link>
 
           <nav className="hidden lg:flex items-center gap-5">
             {navLinks.map((l) => (
-              <Link key={l.href} href={l.href} className={`text-sm font-medium hover:text-brand ${pathname === l.href ? "text-brand" : "text-neutral/80"}`}>
+              <Link key={l.href} href={l.href} className={`text-sm font-medium hover:text-brand ${isActive(l.href) ? "text-brand" : "text-neutral/80"}`}>
                 {l.label}
               </Link>
             ))}
@@ -51,7 +65,7 @@ export default function Navbar() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find products..." className="bg-transparent outline-none px-2 text-sm w-full" />
           </form>
 
-          <div className="hidden md:flex items-center gap-2">
+          <div className="hidden lg:flex items-center gap-2">
             {!user ? (
               <>
                 <Link href="/login" className="btn btn-sm btn-ghost">Login</Link>
@@ -71,12 +85,12 @@ export default function Navbar() {
                   <li><Link href={dashboardHref}>Dashboard</Link></li>
                   {user.role !== "admin" && (
                     <>
-                      {user.role === "seller" && <li><Link href="/dashboard/seller/listings">My Listings</Link></li>}
-                      <li><Link href={user.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"}>My Orders</Link></li>
-                      <li><Link href={dashboardHref + "/profile"}>Profile Settings</Link></li>
+                      {isApprovedSeller && <li><Link href="/dashboard/seller/listings">My Listings</Link></li>}
+                      <li><Link href={ordersHref}>My Orders</Link></li>
                     </>
                   )}
-                  <li><button onClick={() => { logout(); router.push("/"); }}>Logout</button></li>
+                  <li><Link href={profileHref}>Profile Settings</Link></li>
+                  <li><button onClick={doLogout}>Logout</button></li>
                 </ul>
               </div>
             )}
@@ -93,19 +107,29 @@ export default function Navbar() {
               <Search size={16} className="text-neutral/50" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find products..." className="bg-transparent outline-none px-2 text-sm w-full" />
             </form>
-            <nav className="flex flex-col gap-2">
+            <nav className="flex flex-col gap-1">
               {navLinks.map((l) => (
-                <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={`px-2 py-1.5 rounded-lg ${pathname === l.href ? "bg-brand/10 text-brand" : ""}`}>{l.label}</Link>
+                <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={`px-2 py-1.5 rounded-lg ${isActive(l.href) ? "bg-brand/10 text-brand font-medium" : ""}`}>{l.label}</Link>
               ))}
             </nav>
-            <div className="flex gap-2 pt-2">
+            <div className="flex flex-col gap-2 pt-2 border-t border-base-200">
               {!user ? (
-                <>
+                <div className="flex gap-2">
                   <Link href="/login" className="btn btn-sm btn-outline flex-1" onClick={() => setOpen(false)}>Login</Link>
                   <Link href="/register" className="btn btn-sm btn-brand flex-1" onClick={() => setOpen(false)}>Register</Link>
-                </>
+                </div>
               ) : (
-                <Link href={dashboardHref} className="btn btn-sm btn-brand flex-1" onClick={() => setOpen(false)}>Dashboard</Link>
+                <>
+                  <Link href={dashboardHref} className="btn btn-sm btn-brand" onClick={() => setOpen(false)}>Dashboard</Link>
+                  {user.role !== "admin" && (
+                    <>
+                      {isApprovedSeller && <Link href="/dashboard/seller/listings" className="btn btn-sm btn-ghost justify-start" onClick={() => setOpen(false)}>My Listings</Link>}
+                      <Link href={ordersHref} className="btn btn-sm btn-ghost justify-start" onClick={() => setOpen(false)}>My Orders</Link>
+                    </>
+                  )}
+                  <Link href={profileHref} className="btn btn-sm btn-ghost justify-start" onClick={() => setOpen(false)}>Profile Settings</Link>
+                  <button onClick={doLogout} className="btn btn-sm btn-ghost justify-start text-error">Logout</button>
+                </>
               )}
             </div>
           </div>

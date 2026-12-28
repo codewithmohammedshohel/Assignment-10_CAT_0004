@@ -47,6 +47,15 @@ export const getSellerReviews = asyncHandler(async (req: AuthRequest, res: Respo
   res.json({ success: true, data: reviews });
 });
 
+export const getFeaturedReviews = asyncHandler(async (_req: AuthRequest, res: Response) => {
+  const reviews = await Review.find({ rating: { $gte: 4 }, comment: { $ne: "" } })
+    .populate("reviewerId", "name profileImage")
+    .populate("listingId", "title")
+    .sort({ rating: -1, createdAt: -1 })
+    .limit(3);
+  res.json({ success: true, data: reviews });
+});
+
 export const adminGetReviews = asyncHandler(async (_req: AuthRequest, res: Response) => {
   const reviews = await Review.find()
     .populate("reviewerId", "name email")

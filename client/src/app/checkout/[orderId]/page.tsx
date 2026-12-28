@@ -7,7 +7,7 @@ import { Order } from "@/types";
 import { useRequireAuth } from "@/lib/useRequireAuth";
 
 export default function CheckoutPage() {
-  useRequireAuth();
+  const { user, allowed } = useRequireAuth();
   const { orderId } = useParams<{ orderId: string }>();
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
@@ -26,8 +26,8 @@ export default function CheckoutPage() {
         setLoading(false);
       }
     };
-    if (orderId) load();
-  }, [orderId]);
+    if (orderId && allowed) load();
+  }, [orderId, allowed]);
 
   const initiatePayment = async () => {
     if (!order) return;
@@ -50,7 +50,7 @@ export default function CheckoutPage() {
     try {
       const res = await api.post("/payments/confirm", { orderId: order._id, transactionId: payment.transactionId });
       toast.success("Payment successful! Order confirmed.");
-      router.push(`/dashboard/user/orders`);
+      router.push(user?.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders");
     } catch (err) {
       toast.error(getErrorMessage(err, "Payment verification failed"));
     } finally {

@@ -29,6 +29,10 @@ export default function BecomeSellerPage() {
   if (user?.role === "seller" && user.sellerStatus === "approved") {
     return <div className="container-shell py-20 text-center"><h1 className="text-2xl font-bold">You are already an approved seller.</h1></div>;
   }
+  if (user?.role === "seller" && user.sellerStatus === "pending") {
+    router.replace("/dashboard/user/become-seller");
+    return <div className="container-shell py-20 text-center"><span className="loading loading-spinner loading-lg text-brand" /></div>;
+  }
 
   return (
     <div className="container-shell py-12 max-w-2xl">

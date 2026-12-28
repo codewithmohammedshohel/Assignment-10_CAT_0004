@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { MapPin, Tag, Eye, ShieldCheck, Heart } from "lucide-react";
+import { MapPin, Tag, Eye, ShieldCheck, Heart, Star } from "lucide-react";
 import api, { getErrorMessage } from "@/lib/api";
 import { Listing } from "@/types";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -10,6 +10,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 export default function ListingDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const [listing, setListing] = useState<Listing | null>(null);
+  const [sellerReviews, setSellerReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState(false);
   const { user } = useAuth();
@@ -20,6 +21,11 @@ export default function ListingDetailsPage() {
       try {
         const res = await api.get(`/listings/${id}`);
         setListing(res.data.data);
+        if (res.data.data?.sellerId?._id) {
+          api.get(`/reviews/seller/${res.data.data.sellerId._id}`)
+            .then((r) => setSellerReviews(r.data.data || []))
+            .catch(() => {});
+        }
       } catch {
         toast.error("Failed to load listing");
       } finally {
@@ -102,6 +108,27 @@ export default function ListingDetailsPage() {
             <button onClick={() => router.push("/listings")} className="btn btn-outline">Back</button>
           </div>
           <p className="text-xs text-neutral/50 mt-3">Secure payment via Stripe/SSLCommerz. Amount is verified server-side.</p>
+
+          {sellerReviews.length > 0 && (
+            <div className="card-soft p-5 mt-8">
+              <div className="flex items-center gap-2 mb-3">
+                <Star size={18} className="text-amber-400" fill="currentColor" />
+                <h2 className="font-semibold">Seller Trust & Reviews</h2>
+                <span className="text-sm text-neutral/60">
+                  {(sellerReviews.reduce((sum, r) => sum + r.rating, 0) / sellerReviews.length).toFixed(1)} / 5 ({sellerReviews.length})
+                </span>
+              </div>
+              <div className="space-y-3">
+                {sellerReviews.slice(0, 3).map((r) => (
+                  <div key={r._id} className="border-t border-base-200 pt-3 text-sm">
+                    <div className="flex gap-1 text-amber-400">{Array.from({ length: r.rating }).map((_, i) => <Star key={i} size={13} fill="currentColor" />)}</div>
+                    <p className="text-neutral/75 mt-1">“{r.comment}”</p>
+                    <p className="text-xs text-neutral/50 mt-1">— {r.reviewerId?.name || "Verified Buyer"}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

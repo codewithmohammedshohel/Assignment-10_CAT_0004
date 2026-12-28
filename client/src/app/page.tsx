@@ -40,17 +40,24 @@ const fallbackCategories = [
 export default function HomePage() {
   const [featured, setFeatured] = useState<Listing[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [reviews, setReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [lRes, cRes] = await Promise.all([
-          api.get("/listings?limit=8&sort=newest"),
+        const [lRes, cRes, rRes] = await Promise.all([
+          api.get("/listings?featured=true&limit=8&sort=newest"),
           api.get("/categories"),
+          api.get("/reviews/featured").catch(() => ({ data: { data: [] } })),
         ]);
-        setFeatured(lRes.data.data || []);
+        const featuredItems = lRes.data.data || [];
+        const fallback = featuredItems.length
+          ? featuredItems
+          : (await api.get("/listings?limit=8&sort=newest")).data.data || [];
+        setFeatured(fallback);
         setCategories(cRes.data.data || []);
+        setReviews(rRes.data?.data || []);
       } catch {
         // keep empty state
       } finally {
@@ -164,7 +171,7 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {(categories.length ? categories.slice(0, 6) : fallbackCategories).map((c: any, i) => (
-              <Link key={c._id || c.name} href={`/categories/${c._id || ""}?name=${encodeURIComponent(c.name)}`} className="group relative rounded-2xl overflow-hidden aspect-[4/5] border border-base-300 shadow-sm">
+              <Link key={c._id || c.name} href={c._id ? `/categories/${c._id}` : "/categories"} className="group relative rounded-2xl overflow-hidden aspect-[4/5] border border-base-300 shadow-sm">
                 <img src={c.image || fallbackCategories[i % fallbackCategories.length].image} alt={c.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                 <div className="absolute bottom-0 p-4">
@@ -205,9 +212,18 @@ export default function HomePage() {
             <h2 className="text-3xl md:text-4xl font-bold">Trusted by buyers & sellers</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t) => (
-              <div key={t.name} className="card-soft p-6">
-                <div className="flex gap-1 text-amber-400 mb-3">{Array.from({ length: 5 }).map((_, i) => <Star key={i} size={16} fill="currentColor" />)}</div>
+            {(reviews.length
+              ? reviews.map((r) => ({
+                  name: r.reviewerId?.name || "Verified Buyer",
+                  role: `Buyer · ${r.listingId?.title || "Bechedaw"}`,
+                  text: r.comment,
+                  avatar: r.reviewerId?.profileImage || "https://i.pravatar.cc/100?img=47",
+                  rating: r.rating,
+                }))
+              : testimonials
+            ).map((t: any, idx) => (
+              <div key={`${t.name}-${idx}`} className="card-soft p-6">
+                <div className="flex gap-1 text-amber-400 mb-3">{Array.from({ length: t.rating || 5 }).map((_, i) => <Star key={i} size={16} fill="currentColor" />)}</div>
                 <p className="text-neutral/75 text-sm leading-6">“{t.text}”</p>
                 <div className="flex items-center gap-3 mt-5">
                   <img src={t.avatar} alt={t.name} className="w-10 h-10 rounded-full object-cover" />

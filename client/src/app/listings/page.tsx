@@ -1,9 +1,37 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import api from "@/lib/api";
 import { Category, Listing } from "@/types";
 import ListingCard from "@/components/ui/ListingCard";
+
+type Filters = {
+  search: string;
+  category: string;
+  minPrice: string;
+  maxPrice: string;
+  condition: string;
+  location: string;
+  sort: string;
+  page: number;
+};
+
+const fromParams = (params: URLSearchParams): Filters => ({
+  search: params.get("search") || "",
+  category: params.get("category") || "",
+  minPrice: params.get("minPrice") || "",
+  maxPrice: params.get("maxPrice") || "",
+  condition: params.get("condition") || "",
+  location: params.get("location") || "",
+  sort: params.get("sort") || "newest",
+  page: Number(params.get("page") || "1") || 1,
+});
+
+const toParams = (filters: Filters) => {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([k, v]) => { if (v) params.set(k, String(v)); });
+  return params;
+};
 
 function BrowseListings() {
   const searchParams = useSearchParams();
@@ -12,43 +40,88 @@ function BrowseListings() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [meta, setMeta] = useState({ total: 0, page: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const [filters, setFilters] = useState({
-    search: searchParams.get("search") || "",
-    category: searchParams.get("category") || "",
-    minPrice: searchParams.get("minPrice") || "",
-    maxPrice: searchParams.get("maxPrice") || "",
-    condition: searchParams.get("condition") || "",
-    location: searchParams.get("location") || "",
-    sort: searchParams.get("sort") || "newest",
-    page: Number(searchParams.get("page") || "1"),
+  const [filters, setFilters] = useState<Filters>(() => fromParams(new URLSearchParams(searchParams.toString())));
+  const [draft, setDraft] = useState({
+    search: filters.search,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    location: filters.location,
   });
+  const syncingFromUrl = useRef(false);
+  const appliedKey = useRef(toParams(filters).toString());
 
-  useEffect(() => { api.get("/categories").then(r => setCategories(r.data.data || [])).catch(() => {}); }, []);
+  // Keep state in sync with URL changes (navbar search, category links, browser back/forward)
+  useEffect(() => {
+    const urlKey = new URLSearchParams(searchParams.toString()).toString();
+    if (urlKey === appliedKey.current) return;
+    const next = fromParams(new URLSearchParams(urlKey));
+    appliedKey.current = urlKey;
+    syncingFromUrl.current = true;
+    setFilters(next);
+    setDraft({ search: next.search, minPrice: next.minPrice, maxPrice: next.maxPrice, location: next.location });
+  }, [searchParams]);
+
+  // Debounce typed text/number inputs before querying the backend
+  useEffect(() => {
+    if (syncingFromUrl.current) {
+      syncingFromUrl.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      setFilters((prev) => {
+        if (
+          prev.search === draft.search &&
+          prev.minPrice === draft.minPrice &&
+          prev.maxPrice === draft.maxPrice &&
+          prev.location === draft.location
+        ) return prev;
+        return { ...prev, ...draft, page: 1 };
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [draft]);
+
+  useEffect(() => { api.get("/categories").then((r) => setCategories(r.data.data || [])).catch(() => {}); }, []);
+
+  // Reflect applied filters in the URL without triggering a redundant URL->state sync
+  useEffect(() => {
+    const paramsKey = toParams(filters).toString();
+    appliedKey.current = paramsKey;
+    if (paramsKey !== new URLSearchParams(searchParams.toString()).toString()) {
+      router.replace(`/listings?${paramsKey}`, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
 
   useEffect(() => {
+    let active = true;
     const load = async () => {
       setLoading(true);
+      setError("");
       try {
-        const params = new URLSearchParams();
-        Object.entries(filters).forEach(([k, v]) => { if (v) params.set(k, String(v)); });
+        const params = toParams(filters);
         params.set("limit", "12");
         const res = await api.get(`/listings?${params.toString()}`);
+        if (!active) return;
         setListings(res.data.data || []);
         setMeta(res.data.meta || { total: 0, page: 1, totalPages: 1 });
+      } catch {
+        if (active) setError("Failed to load listings. Please try again.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     load();
+    return () => { active = false; };
   }, [filters]);
 
-  const update = (patch: Partial<typeof filters>) => {
-    const next = { ...filters, ...patch, page: patch.page ?? 1 };
-    setFilters(next);
-    const params = new URLSearchParams();
-    Object.entries(next).forEach(([k, v]) => { if (v) params.set(k, String(v)); });
-    router.replace(`/listings?${params.toString()}`);
+  const update = (patch: Partial<Filters>) => {
+    setFilters((prev) => ({ ...prev, ...patch, page: patch.page ?? 1 }));
+    if ("search" in patch || "minPrice" in patch || "maxPrice" in patch || "location" in patch) {
+      setDraft((prev) => ({ ...prev, ...patch }));
+    }
   };
 
   return (
@@ -60,7 +133,7 @@ function BrowseListings() {
       </div>
 
       <div className="card-soft p-4 mb-8 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <input className="input input-bordered input-sm" placeholder="Search title/description" value={filters.search} onChange={(e) => update({ search: e.target.value })} />
+        <input className="input input-bordered input-sm" placeholder="Search title/description" value={draft.search} onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))} />
         <select className="select select-bordered select-sm" value={filters.category} onChange={(e) => update({ category: e.target.value })}>
           <option value="">All Categories</option>
           {categories.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
@@ -72,10 +145,10 @@ function BrowseListings() {
           <option value="used">Used</option>
           <option value="refurbished">Refurbished</option>
         </select>
-        <input className="input input-bordered input-sm" placeholder="Location" value={filters.location} onChange={(e) => update({ location: e.target.value })} />
+        <input className="input input-bordered input-sm" placeholder="Location" value={draft.location} onChange={(e) => setDraft((d) => ({ ...d, location: e.target.value }))} />
         <div className="flex gap-2">
-          <input className="input input-bordered input-sm w-full" placeholder="Min ৳" type="number" value={filters.minPrice} onChange={(e) => update({ minPrice: e.target.value })} />
-          <input className="input input-bordered input-sm w-full" placeholder="Max ৳" type="number" value={filters.maxPrice} onChange={(e) => update({ maxPrice: e.target.value })} />
+          <input className="input input-bordered input-sm w-full" placeholder="Min ৳" type="number" min="0" value={draft.minPrice} onChange={(e) => setDraft((d) => ({ ...d, minPrice: e.target.value }))} />
+          <input className="input input-bordered input-sm w-full" placeholder="Max ৳" type="number" min="0" value={draft.maxPrice} onChange={(e) => setDraft((d) => ({ ...d, maxPrice: e.target.value }))} />
         </div>
         <select className="select select-bordered select-sm" value={filters.sort} onChange={(e) => update({ sort: e.target.value })}>
           <option value="newest">Newest</option>
@@ -86,7 +159,9 @@ function BrowseListings() {
         </select>
       </div>
 
-      {loading ? (
+      {error ? (
+        <div className="alert alert-error">{error}</div>
+      ) : loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {Array.from({ length: 8 }).map((_, i) => <div key={i} className="card-soft h-80 animate-pulse bg-base-200" />)}
         </div>

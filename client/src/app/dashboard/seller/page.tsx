@@ -16,22 +16,32 @@ const nav = [
 
 export default function SellerDashboard() {
   const { user, loading } = useRequireAuth(["seller"]);
+  const isApproved = user?.sellerStatus === "approved";
+  const activeNav = isApproved
+    ? nav
+    : [
+        { href: "/dashboard/seller", label: "Status" },
+        { href: "/dashboard/user/become-seller", label: "Application Status" },
+        { href: "/dashboard/seller/purchases", label: "My Purchases" },
+        { href: "/dashboard/seller/profile", label: "Profile" },
+      ];
   const [data, setData] = useState<any>(null);
   useEffect(() => { if (user?.sellerStatus === "approved") api.get("/stats/seller").then(r => setData(r.data.data)).catch(() => {}); }, [user]);
   if (loading) return <div className="p-10 text-center"><span className="loading loading-spinner loading-lg text-brand" /></div>;
   if (user?.sellerStatus !== "approved") {
     return (
-      <DashboardShell title="Seller Dashboard" nav={nav}>
+      <DashboardShell title="Seller Dashboard" nav={activeNav}>
         <div className="card-soft p-8 max-w-2xl">
           <h2 className="text-xl font-semibold">Seller account pending approval</h2>
           <p className="text-neutral/60 mt-2">Your seller account is currently <span className="font-medium capitalize">{user?.sellerStatus || "pending"}</span>. You can browse and buy products, but creating listings is disabled until an admin approves your account.</p>
+          <Link href="/dashboard/user/become-seller" className="btn btn-brand btn-sm mt-5">View Application Status</Link>
         </div>
       </DashboardShell>
     );
   }
   const s = data?.summary || {}; const l = data?.listings || {};
   return (
-    <DashboardShell title="Seller Dashboard" nav={nav}>
+    <DashboardShell title="Seller Dashboard" nav={activeNav}>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <div className="card-soft p-5"><p className="text-sm text-neutral/50">Total Listings</p><p className="text-3xl font-bold text-brand mt-1">{Object.values(l).reduce((a: any, b: any) => a + b, 0) as number}</p></div>
         <div className="card-soft p-5"><p className="text-sm text-neutral/50">Total Orders</p><p className="text-3xl font-bold text-brand mt-1">{s.totalOrders || 0}</p></div>

@@ -15,11 +15,13 @@ const nav = [
 ];
 
 export default function BecomeSellerDashboardPage() {
-  useRequireAuth(["user"]);
+  const { user, allowed } = useRequireAuth(["user", "seller"]);
   const [app, setApp] = useState<any>(null);
   const [form, setForm] = useState({ businessName: "", businessDescription: "", nidOrDocument: "" });
   const load = async () => { try { const res = await api.get("/seller-applications/mine"); setApp(res.data.data); } catch {} };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (allowed) load(); }, [allowed]);
+
+  const isPendingSeller = user?.role === "seller" && user?.sellerStatus === "pending";
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try { await api.post("/seller-applications", form); toast.success("Application submitted"); load(); }
@@ -28,6 +30,14 @@ export default function BecomeSellerDashboardPage() {
   return (
     <DashboardShell title="Become a Seller" nav={nav}>
       <div className="card-soft p-6 max-w-2xl">
+        {isPendingSeller && (
+          <div className="alert alert-warning mb-5">
+            <div>
+              <p className="font-semibold">Your seller account is pending admin approval</p>
+              <p className="text-sm">You can log in and browse, but listing creation unlocks once an admin approves your account.</p>
+            </div>
+          </div>
+        )}
         {app ? (
           <div>
             <p className="font-semibold">Application Status: <span className="capitalize text-brand">{app.status}</span></p>

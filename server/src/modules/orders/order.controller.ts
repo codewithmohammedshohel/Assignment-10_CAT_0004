@@ -4,6 +4,9 @@ import { AppError } from "../../utils/AppError";
 import { AuthRequest } from "../../middleware/auth";
 import { Order } from "./order.model";
 import { Listing } from "../listings/listing.model";
+import { Payment } from "../payments/payment.model";
+import Stripe from "stripe";
+import { env } from "../../config/env";
 
 export const createOrder = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { listingId, shippingAddress } = req.body;
@@ -111,6 +114,17 @@ export const updateOrderStatus = asyncHandler(async (req: AuthRequest, res: Resp
     if (order.paymentStatus === "paid") throw new AppError(400, "Paid orders must be refunded by admin");
   } else if (status === "refunded") {
     if (!isAdmin) throw new AppError(403, "Only admin can refund");
+    if (order.paymentStatus !== "paid") throw new AppError(400, "Only paid orders can be refunded");
+
+    const payment = await Payment.findOne({ orderId: order._id, status: "paid" });
+    if (payment && env.stripeSecretKey && payment.transactionId.startsWith("pi_")) {
+      const stripe = new Stripe(env.stripeSecretKey);
+      await stripe.refunds.create({ payment_intent: payment.transactionId, reason: "requested_by_customer" });
+    }
+    if (payment) {
+      payment.status = "refunded";
+      await payment.save();
+    }
     order.paymentStatus = "refunded";
   } else if (status === "confirmed") {
     if (!isAdmin) throw new AppError(403, "Only admin/system can confirm");
@@ -122,6 +136,11 @@ export const updateOrderStatus = asyncHandler(async (req: AuthRequest, res: Resp
   // If delivered/confirmed sold, mark listing as sold
   if (["confirmed", "delivered"].includes(status)) {
     await Listing.findByIdAndUpdate(order.listingId, { status: "sold" });
+  }
+  // Restore listing availability when a paid order is refunded or unpaid order is cancelled
+  if (["refunded", "cancelled"].includes(status)) {
+    const otherPaid = await Order.exists({ listingId: order.listingId, paymentStatus: "paid", _id: { $ne: order._id } });
+    if (!otherPaid) await Listing.findByIdAndUpdate(order.listingId, { status: "approved" });
   }
 
   res.json({ success: true, message: "Order status updated", data: order });

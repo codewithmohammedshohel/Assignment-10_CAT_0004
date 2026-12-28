@@ -46,7 +46,7 @@ export default function Footer() {
               <li><Link href="/about" className="hover:text-amber-400">How It Works</Link></li>
               <li><Link href="/terms" className="hover:text-amber-400">Terms & Conditions</Link></li>
               <li><Link href="/contact" className="hover:text-amber-400">Help Center</Link></li>
-              <li><Link href="/register?intent=sell" className="hover:text-amber-400">Become a Seller</Link></li>
+              <li><Link href="/become-seller" className="hover:text-amber-400">Become a Seller</Link></li>
             </ul>
             <div className="mt-5 space-y-2 text-sm text-white/75">
               <p className="flex items-center gap-2"><MapPin size={14} className="text-amber-400" /> Dhaka, Bangladesh</p>

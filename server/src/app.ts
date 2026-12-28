@@ -16,6 +16,7 @@ import reviewRoutes from "./modules/reviews/review.routes";
 import sellerApplicationRoutes from "./modules/sellerApplications/sellerApplication.routes";
 import statsRoutes from "./modules/stats/stats.routes";
 import aiRoutes from "./modules/ai/ai.routes";
+import { handleStripeWebhook } from "./modules/payments/payment.controller";
 
 const app = express();
 
@@ -37,6 +38,8 @@ app.use(
     credentials: true,
   })
 );
+// Stripe webhook must receive the raw body for signature verification
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
 app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
 app.use(morgan("dev"));

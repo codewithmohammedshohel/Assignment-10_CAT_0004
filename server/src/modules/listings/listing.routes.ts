@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authenticate, authorize, requireApprovedSeller } from "../../middleware/auth";
+import { authenticate, authorize, optionalAuth, requireApprovedSeller } from "../../middleware/auth";
 import {
   adminUpdateListingStatus,
   createListing,
@@ -12,9 +12,9 @@ import {
 
 const router = Router();
 
-router.get("/", getListings);
+router.get("/", optionalAuth, getListings);
 router.get("/mine", authenticate, requireApprovedSeller, getMyListings);
-router.get("/:id", getListingById);
+router.get("/:id", optionalAuth, getListingById);
 router.post("/", authenticate, requireApprovedSeller, createListing);
 router.patch("/:id", authenticate, updateListing); // owner/admin check inside
 router.delete("/:id", authenticate, deleteListing);

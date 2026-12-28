@@ -6,8 +6,9 @@ import { AuthRequest } from "../../middleware/auth";
 import { Order } from "../orders/order.model";
 
 const PUBLIC_STATUSES = ["approved", "active"];
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export const getListings = asyncHandler(async (req: Request, res: Response) => {
+export const getListings = asyncHandler(async (req: AuthRequest, res: Response) => {
   const {
     search,
     category,
@@ -25,22 +26,23 @@ export const getListings = asyncHandler(async (req: Request, res: Response) => {
 
   const filter: Record<string, any> = {};
 
-  // Public listing browse defaults to approved/active only
-  if (status) {
+  // Only admins may query arbitrary listing statuses; public browse is approved/active only
+  if (status && req.user?.role === "admin") {
     filter.status = status;
   } else {
     filter.status = { $in: PUBLIC_STATUSES };
   }
 
   if (search) {
+    const pattern = escapeRegex(search);
     filter.$or = [
-      { title: { $regex: search, $options: "i" } },
-      { description: { $regex: search, $options: "i" } },
+      { title: { $regex: pattern, $options: "i" } },
+      { description: { $regex: pattern, $options: "i" } },
     ];
   }
   if (category) filter.categoryId = category;
   if (condition) filter.condition = condition;
-  if (location) filter.location = { $regex: location, $options: "i" };
+  if (location) filter.location = { $regex: escapeRegex(location), $options: "i" };
   if (featured === "true") filter.isFeatured = true;
   if (sellerId) filter.sellerId = sellerId;
 
@@ -80,15 +82,23 @@ export const getListings = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
-export const getListingById = asyncHandler(async (req: Request, res: Response) => {
-  const listing = await Listing.findByIdAndUpdate(
-    req.params.id,
-    { $inc: { views: 1 } },
-    { new: true }
-  )
-    .populate("categoryId", "name description")
-    .populate("sellerId", "name profileImage businessName businessDescription createdAt");
-  if (!listing) throw new AppError(404, "Listing not found");
+export const getListingById = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const existing = await Listing.findById(req.params.id);
+  if (!existing) throw new AppError(404, "Listing not found");
+
+  const isPublic = PUBLIC_STATUSES.includes(existing.status);
+  const isPrivileged =
+    req.user?.role === "admin" || (req.user && String(existing.sellerId) === req.user.id);
+  if (!isPublic && !isPrivileged) throw new AppError(404, "Listing not found");
+
+  const listing = isPublic
+    ? await Listing.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } }, { new: true })
+        .populate("categoryId", "name description")
+        .populate("sellerId", "name profileImage businessName businessDescription createdAt")
+    : await Listing.findById(req.params.id)
+        .populate("categoryId", "name description")
+        .populate("sellerId", "name profileImage businessName businessDescription createdAt");
+
   res.json({ success: true, data: listing });
 });
 

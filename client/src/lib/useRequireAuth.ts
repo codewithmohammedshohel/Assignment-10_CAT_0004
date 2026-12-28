@@ -7,6 +7,7 @@ import { Role } from "@/types";
 export function useRequireAuth(roles?: Role[]) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const roleKey = roles ? roles.join(",") : "";
 
   useEffect(() => {
     if (loading) return;
@@ -17,7 +18,9 @@ export function useRequireAuth(roles?: Role[]) {
     if (roles && !roles.includes(user.role)) {
       router.replace("/unauthorized");
     }
-  }, [user, loading, roles, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, loading, roleKey, router]);
 
-  return { user, loading };
+  const allowed = !loading && !!user && (!roles || roles.includes(user.role));
+  return { user, loading, allowed };
 }

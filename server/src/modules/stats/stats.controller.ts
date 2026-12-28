@@ -8,7 +8,7 @@ import { Order } from "../orders/order.model";
 import { SellerApplication } from "../sellerApplications/sellerApplication.model";
 
 export const adminStats = asyncHandler(async (_req: AuthRequest, res: Response) => {
-  const [userCounts, sellerCounts, listingCounts, orderAgg, monthlyOrders, monthlyListings, popularCategories, sellerAppTrends] = await Promise.all([
+  const [userCounts, sellerCounts, listingCounts, orderAgg, monthlyOrders, monthlyListings, popularCategories, sellerAppTrends, monthlyApprovals] = await Promise.all([
     User.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]),
     User.aggregate([{ $match: { role: "seller" } }, { $group: { _id: "$sellerStatus", count: { $sum: 1 } } }]),
     Listing.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
@@ -55,6 +55,19 @@ export const adminStats = asyncHandler(async (_req: AuthRequest, res: Response) 
         },
       },
     ]),
+    SellerApplication.aggregate([
+      { $match: { createdAt: { $gte: new Date(new Date().setMonth(new Date().getMonth() - 6)) } } },
+      {
+        $group: {
+          _id: { year: { $year: "$createdAt" }, month: { $month: "$createdAt" } },
+          pending: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
+          approved: { $sum: { $cond: [{ $eq: ["$status", "approved"] }, 1, 0] } },
+          rejected: { $sum: { $cond: [{ $eq: ["$status", "rejected"] }, 1, 0] } },
+        },
+      },
+      { $sort: { "_id.year": 1, "_id.month": 1 } },
+      { $project: { _id: 0, year: "$_id.year", month: "$_id.month", pending: 1, approved: 1, rejected: 1 } },
+    ]),
   ]);
 
   const toMap = (arr: any[]) => Object.fromEntries(arr.map((x) => [x._id, x.count]));
@@ -69,6 +82,7 @@ export const adminStats = asyncHandler(async (_req: AuthRequest, res: Response) 
       monthlyListings,
       popularCategories,
       sellerApplications: toMap(sellerAppTrends),
+      monthlyApprovals,
     },
   });
 });

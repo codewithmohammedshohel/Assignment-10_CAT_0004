@@ -1,4 +1,4 @@
-import { Response } from "express";
+import { Request, Response } from "express";
 import Stripe from "stripe";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { AppError } from "../../utils/AppError";
@@ -14,6 +14,23 @@ const getStripe = () => {
 };
 
 const makeTxnId = () => `TXN-${Date.now()}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+
+export const settlePaidOrder = async (order: any, payment: any, gatewayResponse: any) => {
+  if (order.status === "cancelled" || order.status === "refunded") {
+    throw new AppError(400, "Order is cancelled or refunded");
+  }
+  if (payment.status !== "paid") {
+    payment.status = "paid";
+    payment.gatewayResponse = gatewayResponse;
+    await payment.save();
+  }
+  if (order.paymentStatus !== "paid") {
+    order.paymentStatus = "paid";
+    order.status = "confirmed";
+    await order.save();
+  }
+  await Listing.findByIdAndUpdate(order.listingId, { status: "sold" });
+};
 
 export const createPaymentIntent = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { orderId } = req.body;
@@ -91,6 +108,9 @@ export const confirmPayment = asyncHandler(async (req: AuthRequest, res: Respons
   if (order.paymentStatus === "paid") {
     return res.json({ success: true, message: "Order already paid", data: order });
   }
+  if (["cancelled", "refunded"].includes(order.status)) {
+    throw new AppError(400, "Cannot confirm payment for a cancelled/refunded order");
+  }
 
   const payment = await Payment.findOne({ orderId: order._id, transactionId });
   if (!payment) throw new AppError(404, "Payment record not found");
@@ -123,17 +143,44 @@ export const confirmPayment = asyncHandler(async (req: AuthRequest, res: Respons
     gatewayResponse = { demo: true, verified: true };
   }
 
-  payment.status = "paid";
-  payment.gatewayResponse = gatewayResponse;
-  await payment.save();
-
-  order.paymentStatus = "paid";
-  order.status = "confirmed";
-  await order.save();
-
-  await Listing.findByIdAndUpdate(order.listingId, { status: "sold" });
+  await settlePaidOrder(order, payment, gatewayResponse);
 
   res.json({ success: true, message: "Payment verified and order confirmed", data: { order, payment } });
+});
+
+export const handleStripeWebhook = asyncHandler(async (req: Request, res: Response) => {
+  const stripe = getStripe();
+  const signature = req.headers["stripe-signature"] as string | undefined;
+  if (!stripe || !env.stripeWebhookSecret) {
+    return res.status(200).json({ received: true, note: "Stripe webhook not configured" });
+  }
+  if (!signature) throw new AppError(400, "Missing stripe-signature header");
+
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(req.body as Buffer, signature, env.stripeWebhookSecret);
+  } catch {
+    throw new AppError(400, "Invalid Stripe webhook signature");
+  }
+
+  if (event.type === "payment_intent.succeeded") {
+    const intent = event.data.object as Stripe.PaymentIntent;
+    const order = await Order.findById(intent.metadata?.orderId);
+    const payment = await Payment.findOne({ transactionId: intent.id });
+    if (order && payment && intent.amount === Math.round(order.amount * 100)) {
+      await settlePaidOrder(order, payment, { id: intent.id, status: intent.status, webhook: true });
+    }
+  } else if (event.type === "payment_intent.payment_failed") {
+    const intent = event.data.object as Stripe.PaymentIntent;
+    const order = await Order.findById(intent.metadata?.orderId);
+    if (order && order.paymentStatus !== "paid") {
+      order.paymentStatus = "failed";
+      await order.save();
+      await Payment.updateOne({ transactionId: intent.id }, { $set: { status: "failed", gatewayResponse: { id: intent.id, status: intent.status } } });
+    }
+  }
+
+  res.json({ received: true });
 });
 
 export const getMyPayments = asyncHandler(async (req: AuthRequest, res: Response) => {
