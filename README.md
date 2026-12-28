@@ -15,18 +15,18 @@ Buying and selling pre-owned goods through informal channels is risky and unorga
 - **Seller verification workflow:** Users can register as sellers or apply later; admins approve/reject applications before selling is enabled.
 - **Moderated product listings:** Sellers create listings, admins approve/reject/feature them before public visibility.
 - **Advanced marketplace browsing:** Search, category filter, price range, condition, location, sorting, and backend pagination.
-- **Secure checkout:** Stripe/SSLCommerz payment flow with server-side verification, unique transaction IDs, and duplicate-payment protection.
+- **Secure checkout:** Stripe Payment Element checkout with server-side PaymentIntent verification, signed webhook, unique transaction IDs, and duplicate-payment protection.
 - **Order lifecycle:** Pending → Confirmed → Shipped → Delivered (with cancel/refund handling).
 - **Reviews & trust:** Buyers can review delivered orders once per order; seller trust built from real feedback.
-- **AI Shopping Assistant (Bechedaw Assistant):** Gemini-powered chat that recommends real platform listings, explains conditions/pricing, and answers FAQs (no invented data).
+- **AI Shopping Assistant (Bechedaw Assistant):** Gemini-powered chat (backend-only API key) that recommends real approved platform listings, explains conditions/pricing, and answers FAQs (no invented data); uses a database-grounded fallback when `GEMINI_API_KEY` is not configured.
 - **Dashboards for all roles:** Dedicated User, Seller, and Admin dashboards with stats, management tools, and charts.
 - **Analytics via MongoDB aggregation:** Revenue, trends, status distribution, popular categories, and seller/order metrics computed on the backend.
 
 ## Tech Stack
 **Frontend:** Next.js 15 (App Router), TypeScript, Tailwind CSS, DaisyUI, Framer Motion  
 **Backend:** Node.js, Express.js, TypeScript, MongoDB (Mongoose), JWT + bcrypt RBAC, Zod  
-**Payments:** Stripe (primary) / SSLCommerz (configurable)  
-**AI:** Google Gemini API (via backend proxy)
+**Payments:** Stripe Elements + Stripe Node SDK  
+**AI:** Google Gemini API (`@google/genai`, via backend proxy)
 
 ## Project Structure
 ```
@@ -40,8 +40,12 @@ Buying and selling pre-owned goods through informal channels is risky and unorga
 | Role   | Email                        | Password  |
 |--------|------------------------------|-----------|
 | Admin  | mohammedshohel.info@gmail.com | Admin@123 |
-| User   | Register at `/login` → Create an account | Your choice |
-| Seller | Register as User, then apply at `/dashboard/user/become-seller` and wait for Admin approval | Your choice |
+| User (Buyer) | demo.buyer@bechedaw.com | Buyer@123 |
+| Seller (Approved) | demo.seller@bechedaw.com | Seller@123 |
+
+You can also register a new Buyer or Seller at `/register`, or apply to sell via `/become-seller` and wait for Admin approval.
+
+For live Stripe checkout testing, use test card `4242 4242 4242 4242`, any future expiry, and any 3-digit CVC.
 
 ## Environment Variables
 
@@ -54,15 +58,16 @@ BETTER_AUTH_SECRET=your_better_auth_secret
 BETTER_AUTH_URL=http://localhost:5000
 JWT_SECRET=your_jwt_secret
 STRIPE_SECRET_KEY=your_stripe_secret_key
+STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
 STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
 GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 ### Client (`client/.env.local`)
 ```
 NEXT_PUBLIC_API_URL=http://localhost:5000/api
 NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:5000
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
 ```
 
@@ -93,7 +98,7 @@ npm run dev
 ### Client
 - next, react, react-dom, typescript
 - tailwindcss, autoprefixer, postcss, daisyui, framer-motion
-- axios, zod
+- axios, @stripe/stripe-js, @stripe/react-stripe-js
 - react-hot-toast, lucide-react
 - recharts (dashboard charts)
 
@@ -109,10 +114,10 @@ npm run dev
 
 ## Deployment Notes
 - Vercel projects: `client-vvvo` (root directory `client`) and `bechedaw-api` (root directory `server`).
-- Server environment variables: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, plus optional `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`.
-- Client environment variables: `NEXT_PUBLIC_API_URL=https://bechedaw-api-ten.vercel.app/api` and `NEXT_PUBLIC_APP_URL=https://client-vvvo-xi.vercel.app`.
+- Server environment variables: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, plus `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, and `GEMINI_API_KEY`.
+- Client environment variables: `NEXT_PUBLIC_API_URL=https://bechedaw-api-ten.vercel.app/api`, `NEXT_PUBLIC_APP_URL=https://client-vvvo-xi.vercel.app`, and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
 - CORS allows `CLIENT_URL`, localhost, and `*.vercel.app` origins.
-- Set Stripe webhook/callback URLs to the deployed server; add `GEMINI_API_KEY` to enable live AI recommendations (the assistant falls back to DB-grounded responses without it).
+- Set Stripe webhook URL to `https://bechedaw-api-ten.vercel.app/api/payments/webhook`; add `GEMINI_API_KEY` (backend only) to enable live Gemini responses (the assistant falls back to DB-grounded responses without it).
 
 ## Author
 Mohammed Shohel
