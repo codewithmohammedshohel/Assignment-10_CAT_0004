@@ -32,6 +32,16 @@ export const settlePaidOrder = async (order: any, payment: any, gatewayResponse:
   await Listing.findByIdAndUpdate(order.listingId, { status: "sold" });
 };
 
+export const getPaymentConfig = asyncHandler(async (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: {
+      publishableKey: env.stripePublishableKey,
+      demoMode: !env.stripeSecretKey,
+    },
+  });
+});
+
 export const createPaymentIntent = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { orderId } = req.body;
   if (!orderId) throw new AppError(400, "orderId is required");
