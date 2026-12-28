@@ -69,9 +69,13 @@ export default function Navbar() {
                 </div>
                 <ul tabIndex={0} className="dropdown-content menu bg-white rounded-box z-[1] w-56 p-2 shadow-lg border border-base-300 mt-2">
                   <li><Link href={dashboardHref}>Dashboard</Link></li>
-                  {user.role === "seller" && <li><Link href="/dashboard/seller/listings">My Listings</Link></li>}
-                  <li><Link href={user.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"}>My Orders</Link></li>
-                  <li><Link href={dashboardHref + "/profile"}>Profile Settings</Link></li>
+                  {user.role !== "admin" && (
+                    <>
+                      {user.role === "seller" && <li><Link href="/dashboard/seller/listings">My Listings</Link></li>}
+                      <li><Link href={user.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"}>My Orders</Link></li>
+                      <li><Link href={dashboardHref + "/profile"}>Profile Settings</Link></li>
+                    </>
+                  )}
                   <li><button onClick={() => { logout(); router.push("/"); }}>Logout</button></li>
                 </ul>
               </div>

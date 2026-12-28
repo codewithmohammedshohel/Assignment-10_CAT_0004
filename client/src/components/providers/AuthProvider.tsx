@@ -19,14 +19,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = async () => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("bechedaw_token") : null;
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     try {
       const res = await api.get("/auth/me");
       const u = res.data.data;
       setUser(u);
-      const token = localStorage.getItem("bechedaw_token");
-      if (token) saveAuth(token, u);
+      saveAuth(token, u);
     } catch {
-      setUser(getStoredUser());
+      clearAuth();
+      setUser(null);
     } finally {
       setLoading(false);
     }

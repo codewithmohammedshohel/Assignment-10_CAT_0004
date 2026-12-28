@@ -3,8 +3,9 @@
 Bechedaw.com is a full-stack, role-based community marketplace where users can buy and sell pre-owned products. It provides a trusted, organized digital space for listing pre-owned items, discovering affordable second-hand goods, and completing secure transactions with admin oversight.
 
 ## Live Links
-- **Client (Live Site):** https://bechedaw-com.vercel.app (update after deployment)
-- **Server (API):** https://bechedaw-api.vercel.app (update after deployment)
+- **Client (Live Site):** https://client-vvvo-xi.vercel.app
+- **Server (API):** https://bechedaw-api-ten.vercel.app
+- **API Health:** https://bechedaw-api-ten.vercel.app/api/health
 
 ## Purpose
 Buying and selling pre-owned goods through informal channels is risky and unorganized. Bechedaw.com solves this with verified sellers, moderated listings, structured search, secure payments, buyer reviews, and role-based admin control.
@@ -22,8 +23,8 @@ Buying and selling pre-owned goods through informal channels is risky and unorga
 - **Analytics via MongoDB aggregation:** Revenue, trends, status distribution, popular categories, and seller/order metrics computed on the backend.
 
 ## Tech Stack
-**Frontend:** Next.js (App Router), TypeScript, Tailwind CSS, DaisyUI, Framer Motion, BetterAuth client  
-**Backend:** Node.js, Express.js, TypeScript, MongoDB (Mongoose), BetterAuth (MongoDB adapter + JWT), Zod  
+**Frontend:** Next.js 15 (App Router), TypeScript, Tailwind CSS, DaisyUI, Framer Motion  
+**Backend:** Node.js, Express.js, TypeScript, MongoDB (Mongoose), JWT + bcrypt RBAC, Zod  
 **Payments:** Stripe (primary) / SSLCommerz (configurable)  
 **AI:** Google Gemini API (via backend proxy)
 
@@ -34,13 +35,13 @@ Buying and selling pre-owned goods through informal channels is risky and unorga
 ```
 
 ## Test Credentials
-> Update these after seeding/deployment.
+> The Admin account is automatically ensured on server startup via `ensureAdmin()` (override with `ADMIN_EMAIL` / `ADMIN_PASSWORD`). User and Seller accounts can be created through `/register`; seller approval is performed by the Admin.
 
 | Role   | Email                        | Password  |
 |--------|------------------------------|-----------|
 | Admin  | mohammedshohel.info@gmail.com | Admin@123 |
-| User   | buyer@bechedaw.com           | User@123  |
-| Seller | seller@bechedaw.com          | Seller@123|
+| User   | Register at `/login` → Create an account | Your choice |
+| Seller | Register as User, then apply at `/dashboard/user/become-seller` and wait for Admin approval | Your choice |
 
 ## Environment Variables
 
@@ -91,30 +92,27 @@ npm run dev
 ## NPM Packages
 ### Client
 - next, react, react-dom, typescript
-- tailwindcss, daisyui, framer-motion
-- better-auth, @better-auth/react (auth client)
-- axios, @tanstack/react-query
-- react-hook-form, zod, @hookform/resolvers
+- tailwindcss, autoprefixer, postcss, daisyui, framer-motion
+- axios, zod
 - react-hot-toast, lucide-react
 - recharts (dashboard charts)
-- stripe @stripe/stripe-js @stripe/react-stripe-js
 
 ### Server
 - express, cors, cookie-parser, dotenv
-- mongoose, mongodb
-- better-auth (MongoDB adapter, JWT plugin)
+- mongoose
 - jsonwebtoken, bcryptjs
 - stripe
 - @google/generative-ai
-- zod, multer, cloudinary (image upload)
-- helmet, morgan, express-rate-limit
+- zod
+- helmet, morgan
 - typescript, ts-node-dev, @types/*
 
 ## Deployment Notes
-- Set all environment variables in the hosting dashboard (Vercel/Render/etc.).
-- Configure CORS to allow the deployed client origin.
-- Ensure Stripe webhook/callback URLs point to the deployed server.
-- Verify auth, RBAC, and payment flows in production.
+- Vercel projects: `client-vvvo` (root directory `client`) and `bechedaw-api` (root directory `server`).
+- Server environment variables: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, plus optional `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `GEMINI_API_KEY`.
+- Client environment variables: `NEXT_PUBLIC_API_URL=https://bechedaw-api-ten.vercel.app/api` and `NEXT_PUBLIC_APP_URL=https://client-vvvo-xi.vercel.app`.
+- CORS allows `CLIENT_URL`, localhost, and `*.vercel.app` origins.
+- Set Stripe webhook/callback URLs to the deployed server; add `GEMINI_API_KEY` to enable live AI recommendations (the assistant falls back to DB-grounded responses without it).
 
 ## Author
 Mohammed Shohel
