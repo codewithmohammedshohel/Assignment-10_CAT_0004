@@ -36,11 +36,11 @@ Buying and selling pre-owned goods through informal channels is risky and unorga
 ## Test Credentials
 > Update these after seeding/deployment.
 
-| Role   | Email                | Password      |
-|--------|----------------------|---------------|
-| Admin  | admin@bechedaw.com   | Admin@123     |
-| User   | buyer@bechedaw.com   | User@123      |
-| Seller | seller@bechedaw.com  | Seller@123    |
+| Role   | Email                        | Password  |
+|--------|------------------------------|-----------|
+| Admin  | mohammedshohel.info@gmail.com | Admin@123 |
+| User   | buyer@bechedaw.com           | User@123  |
+| Seller | seller@bechedaw.com          | Seller@123|
 
 ## Environment Variables
 
