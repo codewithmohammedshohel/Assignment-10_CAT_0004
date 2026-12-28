@@ -214,7 +214,9 @@ export default function CheckoutPage() {
         ) : showStripeElements ? (
           <div className="space-y-3">
             <div className="text-sm font-medium">Secure card payment powered by Stripe</div>
-            <StripePaymentForm amount={order.amount} onSuccess={(txn) => confirmBackend(txn || payment!.transactionId)} />
+            <Elements stripe={stripePromise} options={{ clientSecret: payment.clientSecret || undefined, appearance: stripeAppearance }}>
+              <StripePaymentForm amount={order.amount} onSuccess={(txn) => confirmBackend(txn || payment!.transactionId)} />
+            </Elements>
             <p className="text-xs text-neutral/50">The backend verifies Stripe&apos;s PaymentIntent and uses the database amount only.</p>
           </div>
         ) : !payment ? (
