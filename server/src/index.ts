@@ -11,11 +11,22 @@ const start = async () => {
   });
 };
 
+let initPromise: Promise<void> | null = null;
+const ensureInitialized = (): Promise<void> => {
+  if (!initPromise) {
+    initPromise = connectDB()
+      .then(() => ensureAdmin())
+      .catch((err) => {
+        initPromise = null;
+        console.error("DB/Admin init error:", err);
+        throw err;
+      });
+  }
+  return initPromise;
+};
+
 if (process.env.VERCEL) {
-  // Vercel serverless: connect on cold start
-  connectDB()
-    .then(() => ensureAdmin())
-    .catch((err) => console.error("DB/Admin init error:", err));
+  // Vercel serverless: await DB and admin bootstrap before handling the first request
 } else {
   start().catch((err) => {
     console.error("Failed to start server:", err);
@@ -23,4 +34,12 @@ if (process.env.VERCEL) {
   });
 }
 
-export default app;
+export default async (req: import("express").Request, res: import("express").Response) => {
+  try {
+    if (process.env.VERCEL) await ensureInitialized();
+    return app(req, res);
+  } catch (err) {
+    console.error("Server initialization failed:", err);
+    return res.status(503).json({ success: false, message: "Service initializing" });
+  }
+};

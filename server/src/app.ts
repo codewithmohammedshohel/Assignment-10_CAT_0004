@@ -20,9 +20,20 @@ import aiRoutes from "./modules/ai/ai.routes";
 const app = express();
 
 app.use(helmet());
+const isAllowedOrigin = (origin?: string): boolean => {
+  if (!origin) return true;
+  if ([env.clientUrl, "http://localhost:3000", "http://localhost:3001"].includes(origin)) return true;
+  try {
+    const hostname = new URL(origin).hostname;
+    return hostname === "bechedaw.com" || hostname.endsWith(".vercel.app");
+  } catch {
+    return false;
+  }
+};
+
 app.use(
   cors({
-    origin: [env.clientUrl, "http://localhost:3000"],
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,
   })
 );
