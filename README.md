@@ -102,7 +102,7 @@ npm run dev
 - mongoose
 - jsonwebtoken, bcryptjs
 - stripe
-- @google/generative-ai
+- @google/genai
 - zod
 - helmet, morgan
 - typescript, ts-node-dev, @types/*
